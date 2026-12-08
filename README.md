@@ -1,50 +1,38 @@
-# Fair Kernel K-Means: from Single Kernel to Multiple Kernel
+# FMKKM
 
-This is the official MATLAB implementation of the NeurIPS'24 paper titled [**"Fair Kernel K-Means: from Single Kernel to Multiple Kernel"**](https://proceedings.neurips.cc/paper_files/paper/2024/hash/b48bb4ad31718381838f68bf5f0d4ff1-Abstract-Conference.html).
+Official MATLAB implementation of the NeurIPS'24 paper [**Fair Kernel K-Means: from Single Kernel to Multiple Kernel**](https://proceedings.neurips.cc/paper_files/paper/2024/hash/b48bb4ad31718381838f68bf5f0d4ff1-Abstract-Conference.html).
 
 ## Overview
 
-Kernel k-means can capture nonlinear data structure, but conventional methods may overlook fairness across protected groups. This work introduces a fairness regularization term that integrates into kernel k-means and extends naturally to multiple kernels. The framework includes:
+Kernel k-means captures nonlinear data structure through kernel similarities, but conventional objectives do not explicitly control how protected groups are represented across clusters. This work introduces a fairness regularizer that encourages the protected-group proportions within each cluster to match those of the full dataset, while retaining the structure of kernel k-means.
 
-- **FKKM:** Fair Kernel K-Means for clustering with a single kernel.
-- **FMKKM:** Fair Multiple Kernel K-Means, which jointly learns kernel weights and cluster assignments.
+The key idea is to encode fairness **in the kernel itself**. Let $G$ be the protected-group indicator matrix and $\lambda$ control the fairness regularization strength. Each base kernel is transformed into a fair kernel:
 
-The paper also provides a generalization error analysis and a strategy for selecting the fairness hyperparameter.
+$$
+\widetilde{K}^{(p)}=K^{(p)}+\alpha I-\lambda GG^\top.
+$$
 
-## Installation
+The diagonal shift $\alpha I$ ensures a positive semidefinite kernel when $\alpha$ is sufficiently large; the paper uses $\alpha=\lambda\max_j|\mathcal{G}_j|$. This yields **Fair Kernel K-Means (FKKM)** in the single-kernel setting. Applying the same construction to multiple base kernels gives **Fair Multiple Kernel K-Means (FMKKM)**, with the consensus kernel
 
-You can download the code by:
+$$
+\widetilde{K}^{*}=\sum_{p=1}^{m}\gamma_p^2\widetilde{K}^{(p)},\qquad\sum_{p=1}^{m}\gamma_p=1,\quad\gamma_p\geq0.
+$$
 
-```bash
-git clone https://github.com/rongwenli/NeurIPS24-FMKKM.git
-cd NeurIPS24-FMKKM
-```
+FMKKM jointly learns the kernel weights and discrete cluster assignments by optimizing
 
-The implementation requires **MATLAB**, the **Statistics and Machine Learning Toolbox** (`kmeans`), and the **Deep Learning Toolbox** (`ind2vec` and `vec2ind`).
+$$
+\min_{Y\in\mathrm{Ind},\boldsymbol{\gamma}}\mathrm{Tr}\left[\widetilde{K}^{*}\left(I-Y(Y^\top Y)^{-1}Y^\top\right)\right].
+$$
 
-## Running
+Here, $\mathrm{Ind}$ denotes valid one-hot assignments to nonempty clusters. The optimization alternates between discrete assignment updates and kernel-weight updates, directly producing the final partition without a separate discretization stage. The paper also provides a generalization error analysis and a strategy for setting the fairness hyperparameter.
 
-Open MATLAB and set the repository root as the current folder. Run either of the following demos:
+<p align="center">
+  <img src="FMKKM_overview.png" width="320" alt="Protected-group distributions without and with fairness regularization on D and S" />
+</p>
 
-```matlab
-% Fair Multiple Kernel K-Means
-run_FMKKM
-
-% Fair Kernel K-Means
-run_FKKM
-```
-
-Both demos use the included `jaffe_expression_213n_676d_10c_7g_uni_12k_.mat` dataset. To use another dataset, change `data_name` in the corresponding script and make the `.mat` file available on the MATLAB path. The data should contain:
-
-- `Ks`: an `N x N x M` array of kernel matrices.
-- `y`: ground-truth cluster labels for evaluation.
-- `g`: protected-group labels.
-
-The single-kernel demo uses `Ks(:,:,7)` by default; change this index when selecting another kernel. Both scripts display `result` in the order **ACC, NMI, Balance, MNCE**.
+*Protected-group distributions on D&S, without the fairness regularizer (FMKKM-f) and with it (FMKKM), reproduced from Figure 1 of the paper. The comparison illustrates how fairness regularization changes group representation across clusters.*
 
 ## Citation
-
-You can cite our work by:
 
 ```bibtex
 @inproceedings{zhou2024fair,
